@@ -1,0 +1,22 @@
+experiment: segmented_baseline_example
+
+dataset:
+  type: segmented
+  path: examples/segmented_sessions.jsonl
+  split: test
+  cohort: synthetic_segmented_test
+
+models:
+  - type: baseline
+    name: no_change
+  - type: baseline
+    name: repeat_last_edit
+
+evaluation:
+  horizons: [1, 2]
+  metrics: [immediate, intervention, rework, persistence]
+  persistence_min_consecutive: 2
+
+output:
+  directory: results/segmented_baseline_example
+  save_predictions: false

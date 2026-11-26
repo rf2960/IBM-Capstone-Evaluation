@@ -95,7 +95,7 @@ def load_segmented_sessions(
 
 
 
-def _read_table(path: str | Path) -> pd.DataFrame:
+def _read_table(path: str | Path, *, preserve_text: bool = False) -> pd.DataFrame:
     """Read *already constructed trajectories*, never preprocess raw event data."""
     path = Path(path)
     if not path.is_file():
@@ -103,6 +103,8 @@ def _read_table(path: str | Path) -> pd.DataFrame:
     if path.suffix == '.parquet':
         return pd.read_parquet(path)
     if path.suffix in {'.jsonl', '.ndjson'}:
+        if preserve_text:
+            return pd.read_json(path, lines=True, dtype=False, convert_dates=False)
         return pd.read_json(path, lines=True)
     if path.suffix == '.json':
         data = json.loads(path.read_text(encoding='utf-8'))
@@ -112,6 +114,8 @@ def _read_table(path: str | Path) -> pd.DataFrame:
             raise ValueError('JSON input must contain a list of trajectories')
         return pd.DataFrame(data)
     if path.suffix == '.csv':
+        if preserve_text:
+            return pd.read_csv(path, dtype=str, keep_default_na=False)
         return pd.read_csv(path)
     raise ValueError(f'Unsupported dataset format: {path.suffix}')
 
@@ -163,6 +167,69 @@ def _validate_unique_ids(sessions: list[Session]) -> None:
         seen.add(session.session_id)
 
 
+def load_segmented_dataset(path: str | Path, *, split: str) -> tuple[list[Session], dict]:
+    """Load one ordered state sequence per segment and audit the selected partition."""
+    partitions = {'train', 'val', 'test'}
+    if split not in partitions:
+        raise ValueError('Segmented evaluation requires dataset.split: train, val, or test')
+
+    frame = _read_table(path, preserve_text=True)
+    identifiers = ('segment_id', 'trajectory_id', 'developer_id', 'split')
+    missing = set((*identifiers, 'states')) - set(frame.columns)
+    if missing:
+        raise ValueError(
+            f'Segmented input is missing {sorted(missing)}. Supply one row per segment '
+            'with ordered code snapshots in states.'
+        )
+
+    sessions = []
+    segment_ids = set()
+    developer_splits = {}
+    trajectory_developers = {}
+    selected = too_short = 0
+    for number, row in enumerate(frame.to_dict('records'), start=1):
+        for key in identifiers:
+            value = row[key]
+            if not isinstance(value, str) or not value or value != value.strip():
+                raise ValueError(f'Segment row {number}: {key} must be a nonempty, trimmed string')
+        segment_id, trajectory_id, developer_id, partition = (row[key] for key in identifiers)
+        if partition not in partitions:
+            raise ValueError(f'{segment_id}: unknown split {partition!r}')
+        if segment_id in segment_ids:
+            raise ValueError(f'Duplicate segment_id: {segment_id}')
+        segment_ids.add(segment_id)
+        if developer_splits.setdefault(developer_id, partition) != partition:
+            raise ValueError(f'Developer {developer_id} appears in multiple splits')
+        if trajectory_developers.setdefault(trajectory_id, developer_id) != developer_id:
+            raise ValueError(f'Trajectory {trajectory_id} has multiple developers')
+
+        states = _as_sequence(row['states'], f'{segment_id} states')
+        if not states or not all(isinstance(state, str) for state in states):
+            raise ValueError(f'{segment_id}: states must be a nonempty sequence of code strings')
+        if partition != split:
+            continue
+        selected += 1
+        if len(states) < 3:
+            too_short += 1
+            continue
+        sessions.append(Session.from_legacy({
+            'session_id': segment_id,
+            'states': states,
+            'metadata': {
+                'trajectory_id': trajectory_id, 'developer_id': developer_id,
+                'user_id': developer_id, 'split': partition,
+            },
+        }))
+
+    return sessions, {
+        'split': split,
+        'segments_in_export': len(frame),
+        'segments_in_selected_split': selected,
+        'segments_with_fewer_than_three_states': too_short,
+        'segments_loaded': len(sessions),
+    }
+
+
 def load_dataset(config) -> list[Session]:
     """Common entry point. config may be a DatasetConfig or plain mapping.
 
@@ -173,6 +240,9 @@ def load_dataset(config) -> list[Session]:
     kind = get('type')
     path = get('path')
     cohort = get('cohort', 'strict_no_missing_states')
+    if kind == 'segmented':
+        sessions, _ = load_segmented_dataset(path, split=get('split'))
+        return sessions
     if kind == 'decode':
         if cohort not in {'strict_no_missing_states', 'drop_none_states'}:
             raise ValueError(f'Unknown DECODE cohort: {cohort}')

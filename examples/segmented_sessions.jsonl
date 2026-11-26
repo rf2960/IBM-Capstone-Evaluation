@@ -1,0 +1,4 @@
+{"segment_id":"demo-A","trajectory_id":"demo","developer_id":"001","split":"test","states":["x = 0\n","x = 1\n","x = 1\ny = 0\n","x = 1\ny = 0\n"]}
+{"segment_id":"demo-B","trajectory_id":"demo","developer_id":"001","split":"test","states":["items = []\n","items = [1]\n","items = [1, 2]\n"]}
+{"segment_id":"short-A","trajectory_id":"short","developer_id":"001","split":"test","states":["flag = False\n","flag = True\n"]}
+{"segment_id":"training-A","trajectory_id":"training","developer_id":"002","split":"train","states":["n = 0\n","n = 1\n","n = 2\n"]}

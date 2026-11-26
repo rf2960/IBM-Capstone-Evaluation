@@ -8,7 +8,7 @@ import json
 import pandas as pd
 
 from .constants import PREDICTION_REQUIRED_COLUMNS
-from .datasets import load_dataset
+from .datasets import load_dataset, load_segmented_dataset
 from .metrics import aggregate_prediction_scores, score_prediction, validate_metric_groups
 from .predictors import BASELINE_PREDICTORS, Predictor, load_predictors
 from .schemas import EvalTask, PredictionRecord, PredictionRequest
@@ -156,7 +156,13 @@ def run_experiment(config) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     scaffolding/ and are intentionally NOT enabled in this minimal core.
     """
     config.validate()
-    sessions = load_dataset(config.dataset)
+    segment_audit = None
+    if config.dataset.type == 'segmented':
+        sessions, segment_audit = load_segmented_dataset(config.dataset.path, split=config.dataset.split)
+        if not sessions:
+            raise ValueError(f'No eligible sessions in selected segmented split: {segment_audit}')
+    else:
+        sessions = load_dataset(config.dataset)
     if not sessions:
         raise ValueError('No eligible sessions in selected dataset/cohort')
     predictors = load_predictors(config.models)
@@ -176,6 +182,9 @@ def run_experiment(config) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     summary.to_csv(dest / 'summary.csv', index=False)
     (dest / 'evaluation_protocol.json').write_text(
         json.dumps(protocol_specification(), indent=2), encoding='utf-8')
+    if segment_audit is not None:
+        (dest / 'segmented_input_audit.json').write_text(
+            json.dumps(segment_audit, indent=2), encoding='utf-8')
     # Save the effective config for inspection, not as a verified run manifest.
     (dest / 'effective_config.json').write_text(
         json.dumps(asdict(config), indent=2), encoding='utf-8')

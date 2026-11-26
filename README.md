@@ -44,6 +44,8 @@ The included `examples/curated_sessions.jsonl` has two toy trajectories, so the 
 
 For **preprocessed DECODE trajectories**, set `dataset.type: decode`, use a `.parquet` path (install `pip install -e '.[parquet]'`), and choose `cohort: strict_no_missing_states` or `drop_none_states`. Input must already have the original expected `states`, snapshot and audit columns; this package **does not** perform raw-data cleaning, event segmentation, or curation. For **curated trajectories**, use `type: curated` with JSONL, JSON, CSV (JSON-encoded `states` array), or Parquet. Each record needs `session_id` and an ordered `states` array containing at least three code strings. Optional aligned timestamps can be loaded via `timestamps_column`.
 
+For **segmented trajectories**, start with the [segmented evaluation guide](docs/segmented_evaluation.md). The example runs both baselines and reports how many segments are loaded and how many tasks have enough follow-up to score persistence.
+
 For a tuned model, see `configs/hf_lora.example.yaml` and install `pip install -e '.[models]'`. Use an accessible `model_id` and optional compatible PEFT `adapter_path`. The basic adapter performs deterministic generation and expects full-file output; **prompt formatting and parsing must be adapted to the chosen checkpoint**. GPU inference has not been tested in this deliverable. For previously generated outputs, configure a `type: file` predictor pointing to a CSV/JSONL/Parquet prediction table.
 
 ## Extending the system

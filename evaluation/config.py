@@ -27,14 +27,19 @@ class DatasetConfig:
     id_column: str = 'session_id'
     states_column: str = 'states'
     timestamps_column: str | None = None
+    split: str | None = None
 
     def validate(self):
-        if self.type not in {'decode', 'curated', 'generic'}:
+        if self.type not in {'decode', 'curated', 'generic', 'segmented'}:
             raise ValueError(f'Invalid dataset type: {self.type}')
         if not self.path:
             raise ValueError('Dataset path is required')
         if self.type == 'decode' and self.cohort not in {'strict_no_missing_states', 'drop_none_states'}:
             raise ValueError(f'Invalid DECODE cohort: {self.cohort}')
+        if self.type == 'segmented' and self.split not in {'train', 'val', 'test'}:
+            raise ValueError('Segmented evaluation requires dataset.split: train, val, or test')
+        if self.type != 'segmented' and self.split is not None:
+            raise ValueError('dataset.split is supported for segmented data only')
 
 
 @dataclass(frozen=True)
