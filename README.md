@@ -7,6 +7,7 @@ A minimal refactor of the supplied **`evaluation_core.py`** into a reusable, con
 - **Ruochen Feng** built the original evaluation workbench: frozen protocol and prediction contract, heuristic baselines, edit matching, intervention/rework/persistence metrics, grouped split and bootstrap, case/reconstructability audits, source-model heterogeneity checks, and the temporary-edit reward analysis.
 - **Jiayi Ong** reorganized that work into the modular `evaluation/` package, adding configuration-driven experiments, reusable model adapters, a metric registry, CLI workflow, parity tests, and extension scaffolding.
 - The integration preserves the original implementation and report under `legacy/` and `docs/`, keeps Jiayi's refactor as a distinct commit, and ports the latest temporary-edit and metric-claim work into the modular API.
+- Ruochen added segment-aware baseline evaluation and a paired boundary audit that measures which tasks and persistence windows survive a cut.
 
 The public repository intentionally excludes the real DECODE data and generated outputs. Only toy trajectories are included under `examples/`.
 
